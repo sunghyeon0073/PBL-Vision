@@ -97,21 +97,19 @@ git push -u origin feature/sh-kakao-friends
 
 ## 8. 진행 중인 정리 작업
 
-### 8-1. `safety_alarm.py` 기능별 분리 (refactor/split-modules)
+### 8-1. `safety_alarm.py` 기능별 분리 (refactor/split-modules, PR #1)
 - 이 PR이 dev에 합쳐질 때까지 **`safety_alarm.py`는 고치지 말아 주세요.** 고칠 게 있으면 메모해 두었다가, 합쳐진 뒤 해당 파일에서 고칩니다.
 - 동작은 바꾸지 않고 파일만 나눴습니다. 실행 명령(`python safety_alarm.py`)도 그대로입니다.
 
-### 8-2. `Su/SafeWatch-main` 정리 (다음 PR)
-루트 코드에 이미 통합된 내용이 많습니다. 필요한 파일만 확인해서 옮기고, 폴더는 지울 예정입니다.
+### 8-2. `Su/SafeWatch-main` 정리 (완료)
+Su 브랜치 내용을 루트 구조로 합쳤습니다. 앞으로 복사본 폴더는 만들지 않습니다.
 
-| 파일 | 처리 (안) |
+| 예전 위치 (`Su/SafeWatch-main/`) | 지금 위치 |
 |---|---|
-| `fire_n.pt`, `fire_n_ncnn_model/` | 루트로 이동 (지금은 `find_model`이 이 폴더도 찾아서 동작 중) |
-| `training/train_fire.py`, `train_fire_colab.ipynb` | 루트 `training/`으로 이동 |
-| `runs/detect/fire_n/results.csv` | `training/results_fire_n.csv`로 이동 |
-| `HANDOFF.md` | `docs/`로 이동 (경로·명령을 루트 기준으로 수정) |
-| `safety_alarm.py` | 삭제. 카메라 1대 버전이고, 루트 버전에 모두 통합됨 |
-| `requirements.txt`, `requirements-mac.txt` | 루트 `requirements.txt`와 비교해서 필요한 줄만 합치고 삭제 |
-
-옮긴 다음에는 `hardware.py`의 `find_model`에서 `Su/SafeWatch-main` 경로를 뺍니다.
-**작성자(Su) 확인을 받은 뒤 진행합니다.**
+| `fire_n.pt`, `fire_n_ncnn_model/` | 루트 |
+| `training/train_fire.py`, `train_fire_colab.ipynb` | `training/` |
+| `runs/detect/fire_n/results.csv` | `training/results_fire_n.csv` |
+| `HANDOFF.md` | `docs/HANDOFF_fire.md` |
+| `requirements.txt` (파이용) | `requirements-pi.txt` |
+| `safety_alarm.py` (카메라 1대 버전) | 삭제 → 기능은 `detectors/` + **카메라 1대 모드**(`python safety_alarm.py 0 0`)로 통합 |
+| `requirements-mac.txt` | 삭제 (예전 Intel Mac 전용) |

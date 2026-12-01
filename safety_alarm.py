@@ -6,8 +6,9 @@
   경보(PPE / FIRE / LIGHT) 중 하나라도 켜지면 경고등을 켜고, 사진·CSV 기록과 카카오 알림을 보낸다.
 - 실행: python safety_alarm.py            (사람 안전 = 0번 카메라, 공장 안전 = 1번 카메라)
         python safety_alarm.py 1 0        (카메라 번호를 바꿀 때: [사람 안전] [공장 안전])
-  Pi:  cd ~/safety && source venv/bin/activate
-       DISPLAY=:0 QT_QPA_PLATFORM=xcb python safety_alarm.py
+        python safety_alarm.py 0 0        (카메라 1대 모드: 한 카메라로 두 가지를 모두 감지)
+  Pi:  cd ~/PBL-Vision && source venv/bin/activate
+       DISPLAY=:0 QT_QPA_PLATFORM=xcb python safety_alarm.py 0 0   (웹캠 1대)
   (Windows에서는 릴레이 없이 감지 + 기록 + 카카오 알림만 동작)
 - 파일 구성 (기능별로 나눔 — 자기 담당 파일만 고치면 충돌이 줄어든다)
     config.py          설정값 (카메라 번호, 확신도, 프레임 수, 핀 번호 ...)
@@ -43,9 +44,9 @@ def side_by_side(views):
 
 
 def main():
-    if PPE_CAMERA == ENV_CAMERA:
-        print(f"두 카메라 번호가 같습니다({PPE_CAMERA}). 'python safety_alarm.py 0 1'처럼 서로 다르게 지정하세요.")
-        return
+    single = PPE_CAMERA == ENV_CAMERA   # 카메라 1대 모드: 같은 프레임으로 두 가지를 모두 감지
+    if single:
+        print(f"[CAM {PPE_CAMERA}] 카메라 1대 모드: 사람 안전 + 공장 안전을 한 카메라로 감지합니다.")
 
     detectors = []
     ppe_path = find_model("ppe_n")
@@ -58,12 +59,17 @@ def main():
     print(f"[CAM {ENV_CAMERA}] 공장 안전: {fire_path.relative_to(BASE_DIR) if fire_path else '조도만'}")
     detectors.append(EnvDetector(fire_path, ENV_CAMERA))
 
+    # 카메라 번호별로 감지기를 묶어서, 카메라마다 스레드 하나
+    by_camera = {}
+    for d in detectors:
+        by_camera.setdefault(d.camera, []).append(d)
+
     events_q = queue.Queue()
     workers = []
-    for d in detectors:
-        w = CameraWorker(d, events_q)
+    for camera, ds in by_camera.items():
+        w = CameraWorker(camera, ds, events_q)
         if not w.cap.isOpened():
-            print(f"[CAM {d.camera}] 웹캠을 열 수 없습니다. 연결과 번호를 확인하세요. (이 카메라는 다시 연결을 시도합니다)")
+            print(f"[CAM {camera}] 웹캠을 열 수 없습니다. 연결과 번호를 확인하세요. (이 카메라는 다시 연결을 시도합니다)")
         workers.append(w)
 
     alarms = [a for d in detectors for a in d.alarms]
@@ -76,7 +82,7 @@ def main():
     f, writer = open_log()
     WINDOW = "AI Safety Monitor"
     cv2.namedWindow(WINDOW, cv2.WINDOW_NORMAL | cv2.WINDOW_KEEPRATIO)
-    cv2.resizeWindow(WINDOW, 640 * len(workers), VIEW_HEIGHT)
+    cv2.resizeWindow(WINDOW, 640 * len(detectors), VIEW_HEIGHT)
     full = False
 
     for w in workers:
@@ -99,7 +105,7 @@ def main():
                     set_relay(pin, want)
                     relay_state[pin] = want
 
-            cv2.imshow(WINDOW, side_by_side([w.get_view() for w in workers]))
+            cv2.imshow(WINDOW, side_by_side([v for w in workers for v in w.get_views()]))
             key = cv2.waitKey(15) & 0xFF
             if key == ord("q"):
                 break

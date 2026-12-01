@@ -66,6 +66,10 @@ Windows 노트북에서도 실행할 수 있습니다. 이때는 릴레이 없�
 | `camera_worker.py` | 카메라 하나를 읽고 감지하는 스레드 |
 | `events.py` | 사진·CSV 기록과 카카오 알림 보내기 |
 | `hardware.py` | 웹캠 열기, 릴레이 제어, 모델 파일 찾기 |
+| `fire_n.pt`, `fire_n_ncnn_model/` | 화재·연기 모델 (YOLO26n, D-Fire 데이터셋) |
+| `training/` | 화재 모델 학습 스크립트·Colab 노트북·학습 기록 |
+| `requirements-pi.txt` | 라즈베리파이용 패키지 (공통 + ncnn) |
+| `docs/` | 작업 보고서, 화재 모델 인수인계(`HANDOFF_fire.md`) |
 | `hud.py` | 감시 화면(HUD). 상단 시계·FPS, 하단 상태 바, 감지 박스, 경고 테두리 |
 | `kakao_notify.py` | 카카오톡 알림 모듈. 토큰 발급·자동 갱신, 사진 업로드, 친구 전송 |
 | `ppe_n.pt` | 학습된 YOLO11n 보호구 탐지 모델 |
@@ -157,7 +161,8 @@ python safety_alarm.py        # 사람 안전 = 0번 카메라, 공장 안전 = 
 python safety_alarm.py 1 0    # 번호 바꾸기: [사람 안전 카메라] [공장 안전 카메라]
 ```
 
-- 모델은 루트 폴더 → `Su/SafeWatch-main/` 순서로 찾습니다. `ncnn` 패키지가 설치돼 있으면 `*_ncnn_model/`을, 아니면 `.pt`를 씁니다.
+- 모델은 루트 폴더에서 찾습니다. `ncnn` 패키지가 설치돼 있으면 `*_ncnn_model/`을, 아니면 `.pt`를 씁니다.
+- 웹캠이 1대뿐이면 `python safety_alarm.py 0 0`처럼 같은 번호를 두 번 쓰면 됩니다. 한 카메라로 사람 안전과 공장 안전을 모두 감지합니다.
 - 화재 모델이 없으면 2번 카메라는 조도만 확인합니다. 카메라 하나가 빠져도 프로그램은 계속 돌고 `NO SIGNAL` 화면을 띄운 채 다시 연결을 시도합니다.
 
 | 키 | 동작 |

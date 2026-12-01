@@ -14,8 +14,9 @@ venv/
 __pycache__/
 *.pyc
 
-# 변환 모델 (각자 export)
+# 변환 모델 (각자 export). 화재 모델 변환본은 저장소에 포함
 *_ncnn_model/
+!fire_n_ncnn_model/
 
 # OS
 .DS_Store

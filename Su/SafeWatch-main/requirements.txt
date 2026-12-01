@@ -1,4 +1,0 @@
-# 라즈베리파이(64비트 Raspberry Pi OS)용 패키지
-ultralytics      # YOLO (torch, numpy 등 함께 설치됨)
-ncnn             # NCNN 모델 실행/변환 (파이 CPU에서 빠름)
-opencv-python    # 웹캠 입력, 화면 표시

@@ -17,12 +17,11 @@ except ImportError:
 
 
 def find_model(stem):
-    """stem_ncnn_model(NCNN 사용 가능할 때) 또는 stem.pt 를 찾는다. 루트 → Su/SafeWatch-main 순서"""
+    """저장소 루트에서 stem_ncnn_model(NCNN 사용 가능할 때) 또는 stem.pt 를 찾는다"""
     names = ([f"{stem}_ncnn_model"] if HAS_NCNN else []) + [f"{stem}.pt"]
-    for d in (BASE_DIR, BASE_DIR / "Su" / "SafeWatch-main"):
-        for n in names:
-            if (d / n).exists():
-                return d / n
+    for n in names:
+        if (BASE_DIR / n).exists():
+            return BASE_DIR / n
     return None
 
 
