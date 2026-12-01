@@ -5,6 +5,8 @@ kakao_token.json
 
 # 실행 결과물
 violations/
+*.db
+*.db-journal
 runs/
 *.mp4
 
