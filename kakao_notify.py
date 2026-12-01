@@ -169,7 +169,9 @@ def send_to_friends(text, uuids=None, image=None):
 def list_friends():
     cfg = load_config()
     headers = {"Authorization": f"Bearer {get_access_token(cfg)}"}
-    r = requests.get(FRIENDS_URL, headers=headers, timeout=10)
+    # friend_order 기본값(favorite)으로 부르면 즐겨찾기 안 한 친구가 빠질 수 있어 닉네임 순으로 전체 조회
+    r = requests.get(FRIENDS_URL, headers=headers,
+                     params={"friend_order": "nickname", "limit": 100}, timeout=10)
     r.ok or print(r.text); r.raise_for_status()
     return r.json()
 
