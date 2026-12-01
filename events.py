@@ -6,6 +6,7 @@ from datetime import datetime
 
 import cv2
 
+import ledger_hook
 from config import ALERT_TITLE, LOG_DIR, LOG_HEADER
 
 try:
@@ -33,12 +34,23 @@ def open_log():
 
 
 def save_snapshot(view, alarm, writer, f):
+    """사진을 저장하고 log.csv에 기록한다. 저장에 실패하면 사진 경로 대신 None을 돌려준다."""
     now = datetime.now()
-    img_path = LOG_DIR / f"{now:%Y%m%d_%H%M%S}_{alarm.kind}.jpg"
-    cv2.imwrite(str(img_path), view)
-    writer.writerow([now.strftime("%Y-%m-%d %H:%M:%S"), alarm.kind, "ON", " / ".join(alarm.reasons), img_path.name])
+    # 사진 이름이 겹치면 덮어써져 장부 검증이 실패하므로 밀리초까지 넣는다
+    img_path = LOG_DIR / f"{now:%Y%m%d_%H%M%S}_{now.microsecond // 1000:03d}_{alarm.kind}.jpg"
+    try:
+        # cv2.imwrite는 한글 경로에서 조용히 실패할 수 있어, 인코딩 후 직접 쓴다
+        encoded, buf = cv2.imencode(".jpg", view)
+        if not encoded:
+            raise OSError("JPEG 변환 실패")
+        img_path.write_bytes(buf.tobytes())
+        print(f"  사진 저장: {img_path}")
+    except Exception as e:
+        print(f"  사진 저장 실패: {e}")
+        img_path = None
+    writer.writerow([now.strftime("%Y-%m-%d %H:%M:%S"), alarm.kind, "ON", " / ".join(alarm.reasons),
+                     img_path.name if img_path else ""])
     f.flush()
-    print(f"  사진 저장: {img_path}")
     return now, img_path
 
 
@@ -54,12 +66,15 @@ def handle_event(alarm, event, view, writer, f):
     if event == "ON":
         print(f"[{alarm.kind} 경고 ON] {', '.join(alarm.reasons)}")
         t, img = save_snapshot(view, alarm, writer, f)
+        ledger_hook.record(alarm, "ALARM_ON", " / ".join(alarm.reasons), img)
         notify(f"[{ALERT_TITLE[alarm.kind]}]\n{t:%Y-%m-%d %H:%M:%S}\n{' / '.join(alarm.reasons)}",
                alarm.kind.lower() + "-" + "-".join(alarm.reasons), img)
     elif event == "OFF":
         dur = time.time() - alarm.start
         writer.writerow([datetime.now().strftime("%Y-%m-%d %H:%M:%S"), alarm.kind, "OFF", f"경고 {dur:.0f}초 지속", ""])
         f.flush()
+        ledger_hook.record(alarm, "ALARM_OFF", f"경고 {dur:.0f}초 지속")
         print(f"[{alarm.kind} 경고 OFF] 정상 (경고 {dur:.0f}초)")
     elif event == "SNAP":
-        save_snapshot(view, alarm, writer, f)
+        _, img = save_snapshot(view, alarm, writer, f)
+        ledger_hook.record(alarm, "SNAPSHOT", " / ".join(alarm.reasons), img)

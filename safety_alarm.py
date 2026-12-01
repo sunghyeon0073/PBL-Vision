@@ -27,6 +27,7 @@ import queue
 
 import cv2
 
+import ledger_hook
 from camera_worker import CameraWorker
 from config import BASE_DIR, ENV_CAMERA, PPE_CAMERA, RELAY_PINS, VIEW_HEIGHT
 from detectors import EnvDetector, PPEDetector
@@ -124,6 +125,7 @@ def main():
             set_relay(pin, False)   # 종료할 때 경고등은 반드시 끄기
         cv2.destroyAllWindows()
         f.close()
+        ledger_hook.close()   # 남은 장부 기록과 해시 전송을 마저 처리
         print("종료했습니다. 경고등 OFF")
 
 
