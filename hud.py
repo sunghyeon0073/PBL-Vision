@@ -4,6 +4,7 @@
 - 상단 바: 시스템 이름, 카메라, REC, 시계, FPS
 - 하단 바: 상태(SAFE/WARNING), 안전모·조끼 체크, 사람 수, 경고 횟수
 - 경고 중: 빨간 테두리가 깜빡임, 경고 직전에는 판정 진행 바 표시
+- draw(): 1번 카메라(안전장비), draw_env(): 2번 카메라(화재·연기·조도)
 한글은 PIL로 그린다 (맑은 고딕 / 나눔고딕). 폰트가 없으면 영어로 표시.
 """
 import math
@@ -23,6 +24,8 @@ AMBER = (0, 190, 255)
 WHITE = (240, 240, 240)
 GRAY = (150, 150, 150)
 DARK = (25, 22, 20)
+ORANGE = (0, 110, 255)
+SMOKE = (190, 190, 190)
 
 # 클래스별 색상과 라벨 (한글, 영어)
 STYLE = {
@@ -31,8 +34,12 @@ STYLE = {
     "Safety Vest": (GREEN, "안전조끼", "VEST"),
     "NO-Hardhat": (RED, "안전모 없음", "NO HELMET"),
     "NO-Safety Vest": (RED, "조끼 없음", "NO VEST"),
+    "fire": (ORANGE, "화재", "FIRE"),
+    "flame": (ORANGE, "화재", "FIRE"),
+    "smoke": (SMOKE, "연기", "SMOKE"),
 }
-REASON_EN = {"안전모 미착용": "NO HELMET", "안전조끼 미착용": "NO VEST"}
+REASON_EN = {"안전모 미착용": "NO HELMET", "안전조끼 미착용": "NO VEST",
+             "화재 감지": "FIRE", "연기 감지": "SMOKE", "조도 부족": "LOW LIGHT"}
 
 FONT_CANDIDATES = {
     False: ["C:/Windows/Fonts/malgun.ttf",
@@ -105,19 +112,8 @@ def _pill(img, txt, x, y, w, h, color, label, size=15, bold=True, alpha=0.85):
     txt.add(label, (x + w // 2, y + h // 2), size, WHITE, bold, "mm")
 
 
-def draw(frame, dets, state):
-    """
-    frame : 원본 BGR 영상
-    dets  : [(클래스이름, 확신도, [x1,y1,x2,y2]), ...]
-    state : dict(alarm, reasons, progress(0~1), fps, ms, camera, events, alarm_sec,
-                 helmet, vest, persons)  helmet/vest = True / False / None(판단 불가)
-    """
-    img = frame.copy()
-    H, W = img.shape[:2]
-    txt = _Text()
-    now = time.time()
-
-    # ----- 감지 박스 -----
+def _draw_boxes(img, txt, dets):
+    """감지 박스: 모서리 브래킷 + 반투명 박스 + 라벨 칩"""
     placed = []   # 이미 그린 라벨 위치 (겹치면 아래로 밀기)
     for name, conf, (x1, y1, x2, y2) in sorted(dets, key=lambda d: d[0] != "Person"):
         x1, y1, x2, y2 = map(int, (x1, y1, x2, y2))
@@ -138,33 +134,63 @@ def draw(frame, dets, state):
             ly += 22
         placed.append((x1, ly, x1 + lw, ly + 20))
         _panel(img, x1, ly, x1 + lw, ly + 20, color, 0.85)
-        txt.add(label, (x1 + 7, ly + 10), 13, DARK if color != RED else WHITE, True, "lm")
+        txt.add(label, (x1 + 7, ly + 10), 13, DARK if color not in (RED, ORANGE) else WHITE, True, "lm")
 
-    # ----- 경고 테두리 (깜빡임) -----
-    if state["alarm"]:
-        pulse = 0.5 + 0.5 * math.sin(now * 8)
-        _panel(img, 0, 0, W, H, RED, 0.10 * pulse)
-        cv2.rectangle(img, (0, 0), (W - 1, H - 1), RED, int(4 + 6 * pulse))
 
-    # ----- 상단 바 -----
+def _alarm_border(img, now):
+    """경고 중: 빨간 테두리 깜빡임"""
+    H, W = img.shape[:2]
+    pulse = 0.5 + 0.5 * math.sin(now * 8)
+    _panel(img, 0, 0, W, H, RED, 0.10 * pulse)
+    cv2.rectangle(img, (0, 0), (W - 1, H - 1), RED, int(4 + 6 * pulse))
+
+
+def _top_bar(img, txt, title, state, now):
+    """상단 바: 시스템 이름, 카메라, REC, 시계, FPS"""
+    W = img.shape[1]
     _panel(img, 0, 0, W, 44, DARK, 0.75)
     cv2.line(img, (0, 44), (W, 44), CYAN, 1)
     cv2.circle(img, (20, 22), 6, CYAN, -1, cv2.LINE_AA)
-    txt.add("AI SAFETY MONITOR", (34, 22), 17, WHITE, True, "lm")
-    txt.add(f"CAM {state['camera']:02d}", (210, 22), 13, GRAY, False, "lm")
+    txt.add(title, (34, 22), 17, WHITE, True, "lm")
+    tw = _font(17, True).getlength(title) if KOREAN else len(title) * 10
+    txt.add(f"CAM {state['camera']:02d}", (int(34 + tw + 16), 22), 13, GRAY, False, "lm")
     if int(now * 2) % 2 == 0:
         cv2.circle(img, (W - 250, 22), 5, RED, -1, cv2.LINE_AA)
     txt.add("REC", (W - 240, 22), 13, RED, True, "lm")
     txt.add(datetime.now().strftime("%Y-%m-%d  %H:%M:%S"), (W - 200, 22), 14, WHITE, False, "lm")
     txt.add(f"{state['fps']:.0f} FPS · {state['ms']:.0f}ms", (W - 12, 58), 12, GRAY, False, "ra")
 
+
+def _progress(img, txt, progress, label):
+    """경고 직전: 판정 진행 바 (하단 바 바로 위)"""
+    H, W = img.shape[:2]
+    bw = 220
+    bx, by = (W - bw) // 2, H - 64 - 36
+    _panel(img, bx, by, bx + bw, by + 26, DARK, 0.7)
+    cv2.rectangle(img, (bx + 6, by + 18), (bx + 6 + int((bw - 12) * progress), by + 22), AMBER, -1)
+    txt.add(label, (bx + bw // 2, by + 9), 12, AMBER, True, "mm")
+
+
+def draw(frame, dets, state):
+    """
+    frame : 원본 BGR 영상
+    dets  : [(클래스이름, 확신도, [x1,y1,x2,y2]), ...]
+    state : dict(alarm, reasons, progress(0~1), fps, ms, camera, events, alarm_sec,
+                 helmet, vest, persons)  helmet/vest = True / False / None(판단 불가)
+    """
+    img = frame.copy()
+    H, W = img.shape[:2]
+    txt = _Text()
+    now = time.time()
+
+    _draw_boxes(img, txt, dets)
+    if state["alarm"]:
+        _alarm_border(img, now)
+    _top_bar(img, txt, state.get("title", "AI SAFETY MONITOR"), state, now)
+
     # ----- 경고 직전: 판정 진행 바 -----
     if not state["alarm"] and state["progress"] > 0:
-        bw = 220
-        bx, by = (W - bw) // 2, H - 64 - 36   # 하단 바 바로 위
-        _panel(img, bx, by, bx + bw, by + 26, DARK, 0.7)
-        cv2.rectangle(img, (bx + 6, by + 18), (bx + 6 + int((bw - 12) * state["progress"]), by + 22), AMBER, -1)
-        txt.add(_label("미착용 판정 중...", "CHECKING..."), (bx + bw // 2, by + 9), 12, AMBER, True, "mm")
+        _progress(img, txt, state["progress"], _label("미착용 판정 중...", "CHECKING..."))
 
     # ----- 하단 바 -----
     BH = 64
@@ -209,6 +235,83 @@ def draw(frame, dets, state):
     # 통계
     sx = W - 130
     txt.add(f"{_label('작업자', 'PERSON')}  {state['persons']}", (sx, top + 22), 13, WHITE, False, "lm")
+    txt.add(f"{_label('경고', 'EVENTS')}  {state['events']}", (sx, top + 44), 13, RED if state["events"] else WHITE, False, "lm")
+    cv2.line(img, (sx - 14, top + 12), (sx - 14, top + BH - 12), (70, 70, 70), 1)
+
+    return txt.render(img)
+
+
+def no_signal(camera, title, size=(640, 480)):
+    """카메라 영상이 없을 때 보여 줄 화면"""
+    W, H = size
+    img = np.full((H, W, 3), DARK, np.uint8)
+    txt = _Text()
+    txt.add(title, (W // 2, H // 2 - 20), 18, WHITE, True, "mm")
+    txt.add(f"CAM {camera:02d}  NO SIGNAL", (W // 2, H // 2 + 14), 16, RED, True, "mm")
+    return txt.render(img)
+
+
+def draw_env(frame, dets, state):
+    """
+    2번 카메라(공장 안전) 화면
+    dets  : [(클래스이름, 확신도, [x1,y1,x2,y2]), ...]  (fire / smoke)
+    state : dict(alarm, reasons, progress(0~1), fps, ms, camera, events, alarm_sec,
+                 brightness(0~255), dark_level, fire_enabled, checking('fire'/'light'))
+    """
+    img = frame.copy()
+    H, W = img.shape[:2]
+    txt = _Text()
+    now = time.time()
+
+    _draw_boxes(img, txt, dets)
+    if state["alarm"]:
+        _alarm_border(img, now)
+    _top_bar(img, txt, "FIRE · LIGHT MONITOR", state, now)
+    light_check = state.get("checking") == "light"
+    if not state["alarm"] and state["progress"] > 0:
+        _progress(img, txt, state["progress"],
+                  _label("조도 판정 중..." if light_check else "화재 판정 중...", "CHECKING..."))
+
+    # ----- 하단 바 -----
+    BH = 64
+    top = H - BH
+    _panel(img, 0, top, W, H, DARK, 0.78)
+    cv2.line(img, (0, top), (W, top), RED if state["alarm"] else CYAN, 2 if state["alarm"] else 1)
+
+    reasons = state["reasons"]
+    if state["alarm"]:
+        fire = any(r in ("화재 감지", "연기 감지") for r in reasons)
+        pill = "FIRE" if "화재 감지" in reasons else "SMOKE" if fire else "DARK"
+        _pill(img, txt, 12, top + 12, 130, 40, RED if fire else (0, 140, 200), pill, 17)
+        msg = " · ".join(reasons) if KOREAN else " / ".join(REASON_EN.get(r, r) for r in reasons)
+        txt.add(msg, (154, top + 22), 16, (120, 120, 255) if fire else AMBER, True, "lm")
+        txt.add(f"{_label('경고 지속', 'DURATION')} {state['alarm_sec']:.0f}s", (154, top + 44), 12, GRAY, False, "lm")
+    elif state["progress"] > 0:
+        _pill(img, txt, 12, top + 12, 130, 40, (0, 140, 200), "CHECK", 17)
+        msg = _label("조도 낮음 확인 중", "CHECKING LIGHT") if light_check else _label("화재 확인 중", "CHECKING FIRE")
+        txt.add(msg, (154, top + 32), 15, AMBER, True, "lm")
+    else:
+        _pill(img, txt, 12, top + 12, 130, 40, (60, 160, 60), "SAFE", 17)
+        if state["fire_enabled"]:
+            msg = _label("화재·조도 정상", "FIRE / LIGHT OK")
+        else:
+            msg = _label("조도 정상 (화재 모델 없음)", "LIGHT OK (NO FIRE MODEL)")
+        txt.add(msg, (154, top + 32), 15, GREEN, True, "lm")
+
+    # 조도 게이지 (밝기 0~255, 흰 선 = 기준값)
+    gx, gw = W - 330, 170
+    b, lv = state["brightness"], state["dark_level"]
+    ok = b >= lv
+    txt.add(f"{_label('조도', 'LIGHT')}  {b:.0f}", (gx, top + 20), 13, WHITE if ok else AMBER, True, "lm")
+    cv2.rectangle(img, (gx, top + 34), (gx + gw, top + 44), (70, 70, 70), -1)
+    cv2.rectangle(img, (gx, top + 34), (gx + int(gw * min(b, 255) / 255), top + 44), GREEN if ok else AMBER, -1)
+    tx = gx + int(gw * lv / 255)
+    cv2.line(img, (tx, top + 30), (tx, top + 48), WHITE, 2)
+
+    # 통계
+    sx = W - 130
+    on = state["fire_enabled"]
+    txt.add(f"{_label('화재', 'FIRE')}  {'ON' if on else 'OFF'}", (sx, top + 22), 13, WHITE if on else GRAY, False, "lm")
     txt.add(f"{_label('경고', 'EVENTS')}  {state['events']}", (sx, top + 44), 13, RED if state["events"] else WHITE, False, "lm")
     cv2.line(img, (sx - 14, top + 12), (sx - 14, top + BH - 12), (70, 70, 70), 1)
 
