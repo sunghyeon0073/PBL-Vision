@@ -241,6 +241,16 @@ def draw(frame, dets, state):
     return txt.render(img)
 
 
+def switch_hint(img, ko, en):
+    """전환 모드: 상단 바 아래 왼쪽에 '클릭하면 전환' 안내 버튼"""
+    img = img.copy()
+    txt = _Text()
+    label = _label(ko, en)
+    tw = _font(13, True).getlength(label) if KOREAN else len(label) * 8
+    _pill(img, txt, 10, 52, int(tw + 24), 26, CYAN, label, 13, True, 0.55)
+    return txt.render(img)
+
+
 def no_signal(camera, title, size=(640, 480)):
     """카메라 영상이 없을 때 보여 줄 화면"""
     W, H = size

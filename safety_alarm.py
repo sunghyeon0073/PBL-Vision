@@ -7,6 +7,8 @@
 - 실행: python safety_alarm.py            (사람 안전 = 0번 카메라, 공장 안전 = 1번 카메라)
         python safety_alarm.py 1 0        (카메라 번호를 바꿀 때: [사람 안전] [공장 안전])
         python safety_alarm.py 0 0        (카메라 1대 모드: 한 카메라로 두 가지를 모두 감지)
+        공장 안전 카메라가 연결돼 있지 않으면 자동으로 '전환 모드':
+        사람 안전 화면부터 보여 주고, 화면 클릭(또는 c 키)으로 공장 안전 화면과 실시간 전환
   Pi:  cd ~/PBL-Vision && source venv/bin/activate
        DISPLAY=:0 QT_QPA_PLATFORM=xcb python safety_alarm.py 0 0   (웹캠 1대)
   (Windows에서는 릴레이 없이 감지 + 기록 + 카카오 알림만 동작)
@@ -21,12 +23,13 @@
     events.py          사진·CSV 기록 + 카카오 알림
     hardware.py        웹캠 열기, 릴레이, 모델 파일 찾기
     hud.py             화면 디자인
-- 종료: 영상 창에서 q 키, 또는 터미널에서 Ctrl + C  /  f 키: 전체 화면
+- 종료: 영상 창에서 q 키, 또는 터미널에서 Ctrl + C  /  f 키: 전체 화면  /  c 키·클릭: 화면 전환(전환 모드)
 """
 import queue
 
 import cv2
 
+import hud
 import ledger_hook
 from camera_worker import CameraWorker
 from config import BASE_DIR, ENV_CAMERA, PPE_CAMERA, RELAY_PINS, VIEW_HEIGHT
@@ -73,6 +76,22 @@ def main():
             print(f"[CAM {camera}] 웹캠을 열 수 없습니다. 연결과 번호를 확인하세요. (이 카메라는 다시 연결을 시도합니다)")
         workers.append(w)
 
+    # 전환 모드: 공장 안전 카메라가 없고 사람 안전 카메라만 열리면,
+    # 한 카메라로 사람 안전을 먼저 보여 주고 화면 클릭(또는 c 키)으로 공장 안전과 바꿔 가며 감지한다.
+    switcher = None
+    if len(workers) == 2 and workers[0].cap.isOpened() and not workers[1].cap.isOpened():
+        ppe_w, env_w = workers
+        env_w.cap.release()
+        for d in env_w.detectors:
+            d.camera = PPE_CAMERA   # 화면의 CAM 번호를 실제 카메라로
+        ppe_w.detectors += env_w.detectors
+        ppe_w.active = 0            # 0 = 사람 안전부터
+        ppe_w.set_views(ppe_w._no_signal())
+        workers = [ppe_w]
+        switcher = ppe_w
+        print(f"[CAM {PPE_CAMERA}] 카메라 1대 전환 모드: 사람 안전부터 감지합니다. "
+              "화면을 클릭하거나 c 키를 누르면 공장 안전(화재·연기·조도)으로 바뀝니다.")
+
     alarms = [a for d in detectors for a in d.alarms]
     pins = sorted(set(RELAY_PINS[a.kind] for a in alarms))
     relay_state = {}
@@ -83,8 +102,13 @@ def main():
     f, writer = open_log()
     WINDOW = "AI Safety Monitor"
     cv2.namedWindow(WINDOW, cv2.WINDOW_NORMAL | cv2.WINDOW_KEEPRATIO)
-    cv2.resizeWindow(WINDOW, 640 * len(detectors), VIEW_HEIGHT)
+    cv2.resizeWindow(WINDOW, 640 * (1 if switcher else len(detectors)), VIEW_HEIGHT)
     full = False
+
+    def on_mouse(event, x, y, flags, param):
+        if event == cv2.EVENT_LBUTTONDOWN and switcher:
+            switcher.switch()
+    cv2.setMouseCallback(WINDOW, on_mouse)
 
     for w in workers:
         w.start()
@@ -106,10 +130,18 @@ def main():
                     set_relay(pin, want)
                     relay_state[pin] = want
 
-            cv2.imshow(WINDOW, side_by_side([v for w in workers for v in w.get_views()]))
+            screen = side_by_side([v for w in workers for v in w.get_views()])
+            if switcher:
+                if switcher.active == 0:
+                    screen = hud.switch_hint(screen, "클릭: 화재·연기 감지로 전환", "CLICK: FIRE MONITOR")
+                else:
+                    screen = hud.switch_hint(screen, "클릭: 안전장비 감지로 전환", "CLICK: PPE MONITOR")
+            cv2.imshow(WINDOW, screen)
             key = cv2.waitKey(15) & 0xFF
             if key == ord("q"):
                 break
+            if key == ord("c") and switcher:   # 전환 모드: 클릭 대신 키보드로 화면 전환
+                switcher.switch()
             if key == ord("f"):   # 전체 화면 켜기/끄기
                 full = not full
                 cv2.setWindowProperty(WINDOW, cv2.WND_PROP_FULLSCREEN,

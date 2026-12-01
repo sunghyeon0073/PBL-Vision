@@ -23,6 +23,13 @@ class Alarm:
     def seconds(self):
         return time.time() - self.start if self.on else 0
 
+    def reset(self):
+        """감지를 멈출 때 상태를 비운다. 켜져 있었으면 'OFF'를 반환 (경고등이 켜진 채 남지 않게)"""
+        was_on = self.on
+        self.on = False
+        self.bad = self.good = 0
+        return "OFF" if was_on else None
+
     def update(self, violation, reasons):
         """이번 프레임 결과를 반영하고 'ON' / 'OFF' / 'SNAP' / None 중 하나를 반환"""
         if violation:
