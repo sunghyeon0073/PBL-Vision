@@ -1,4 +1,10 @@
-# 작업 인수인계 (Claude용)
+# 작업 인수인계 (Claude용) — 화재 모델
+
+> **2026-12-01 구조 변경**: 이 문서는 `Su/SafeWatch-main/` 폴더 시절에 쓴 것입니다. 지금은 PBL-Vision 저장소 루트로 합쳐졌습니다.
+> - 화재 감지 코드: `detectors/fire.py`, 설정값: `config.py`의 화재 구역
+> - 모델: 루트의 `fire_n.pt`, `fire_n_ncnn_model/` / 학습: `training/`
+> - 카메라 1대로 사람 안전 + 화재를 같이 볼 때: `python safety_alarm.py 0 0`
+> - 아래 본문의 `safety_alarm.py` 안 설정(`FIRE_EVERY`, `FIRE_CONF` 등)은 이제 `config.py`에 있습니다.
 
 > 새 컴퓨터에서 이 저장소를 받은 뒤 Claude에게 "HANDOFF.md 읽고 이어서 작업해줘"라고 하면 된다.
 > 작업이 끝나면 이 파일의 "지금까지 한 것"과 "해야 할 것"을 최신 상태로 고쳐서 같이 커밋할 것.

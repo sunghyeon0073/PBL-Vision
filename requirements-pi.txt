@@ -1,0 +1,4 @@
+# 라즈베리파이(64비트 Raspberry Pi OS)용: 공통 패키지 + NCNN
+# 설치: pip install -r requirements-pi.txt
+-r requirements.txt
+ncnn             # NCNN 모델 실행 (파이 CPU에서 빠름). 있으면 *_ncnn_model/ 을 먼저 사용
