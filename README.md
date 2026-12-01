@@ -38,7 +38,7 @@ Windows 노트북에서도 실행할 수 있습니다. 이때는 릴레이 없�
  경고가 계속되면 10초마다 사진 추가 저장
 ```
 
-**위반 판단 기준** (`safety_alarm.py`의 `check_violation`)
+**위반 판단 기준** (`detectors/ppe.py`의 `check_violation`)
 - 모델이 `NO-Hardhat`이나 `NO-Safety Vest`를 직접 감지하면 위반입니다.
 - 감지된 사람(`Person`)마다 확인합니다.
   - 머리 쪽 영역(박스 위쪽 45%)에 안전모가 없으면 위반입니다.
@@ -56,7 +56,16 @@ Windows 노트북에서도 실행할 수 있습니다. 이때는 릴레이 없�
 
 | 파일 | 설명 |
 |---|---|
-| `safety_alarm.py` | 메인 프로그램. 감지, 위반 판단, 릴레이, 사진/CSV 로그, 카카오 알림 |
+| `safety_alarm.py` | 실행 파일. 카메라 2대를 띄우고 경보·릴레이·화면을 묶는다 |
+| `config.py` | 모든 설정값 (카메라 번호, 확신도, 프레임 수, 릴레이 핀, 기록 폴더) |
+| `detectors/ppe.py` | 사람 안전: 안전모·조끼 위반 판단 (`check_violation`) |
+| `detectors/fire.py` | 화재·연기 감지 (`fire_n` 모델) |
+| `detectors/light.py` | 조도(밝기) 부족 감지 |
+| `detectors/env.py` | 2번 카메라 화면: 화재 + 조도를 묶어서 표시 |
+| `alarm.py` | 경보 ON/OFF 판단 (연속 프레임 수) |
+| `camera_worker.py` | 카메라 하나를 읽고 감지하는 스레드 |
+| `events.py` | 사진·CSV 기록과 카카오 알림 보내기 |
+| `hardware.py` | 웹캠 열기, 릴레이 제어, 모델 파일 찾기 |
 | `hud.py` | 감시 화면(HUD). 상단 시계·FPS, 하단 상태 바, 감지 박스, 경고 테두리 |
 | `kakao_notify.py` | 카카오톡 알림 모듈. 토큰 발급·자동 갱신, 사진 업로드, 친구 전송 |
 | `ppe_n.pt` | 학습된 YOLO11n 보호구 탐지 모델 |
@@ -184,7 +193,7 @@ python safety_alarm.py 1 0    # 번호 바꾸기: [사람 안전 카메라] [공
 ## 5. 라즈베리파이에서 실행 (선택)
 
 1. **릴레이 연결**: 릴레이 모듈의 IN을 **GPIO17(물리 11번 핀)** 에 연결하고, 경광등을 릴레이 접점에 연결합니다.
-2. **릴레이 방향 확인**: `pinctrl set 17 op dh`로 릴레이가 켜지면 그대로 두면 됩니다. `dl`로 켜진다면 `safety_alarm.py`에서 `RELAY_ON_HIGH = False`로 바꿉니다.
+2. **릴레이 방향 확인**: `pinctrl set 17 op dh`로 릴레이가 켜지면 그대로 두면 됩니다. `dl`로 켜진다면 `config.py`에서 `RELAY_ON_HIGH = False`로 바꿉니다.
 3. **속도 높이기 (NCNN 변환)**: Pi에서는 NCNN 모델이 훨씬 빠릅니다. 아래처럼 변환해 두면 프로그램이 자동으로 변환본을 사용합니다.
    ```bash
    yolo export model=ppe_n.pt format=ncnn imgsz=640   # ppe_n_ncnn_model/ 생성
@@ -201,7 +210,7 @@ python safety_alarm.py 1 0    # 번호 바꾸기: [사람 안전 카메라] [공
 
 ## 설정 바꾸기
 
-`safety_alarm.py` 위쪽의 `===== 설정 =====` 부분에서 값을 바꿀 수 있습니다.
+설정값은 모두 `config.py`에 있습니다. 기능별 구역(`# --- ... ---`)으로 나뉘어 있으니 자기 담당 구역만 고치세요.
 
 | 항목 | 기본값 | 설명 |
 |---|---|---|
@@ -231,6 +240,10 @@ python safety_alarm.py 1 0    # 번호 바꾸기: [사람 안전 카메라] [공
 | 화면 글자가 영어로 나옴 | 한글 폰트 없음 | Windows는 맑은 고딕, Pi는 `sudo apt install fonts-nanum` |
 
 ---
+
+## 팀 작업 규칙
+
+브랜치 전략, 담당 파일, PR 방법은 [CONTRIBUTING.md](CONTRIBUTING.md)를 보세요.
 
 ## 보안
 
