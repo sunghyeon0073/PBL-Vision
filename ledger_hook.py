@@ -92,7 +92,10 @@ def record(alarm, event, detail, image_path=None):
     """경보 기록 한 건을 장부에 남긴다. event: ALARM_ON / SNAPSHOT / ALARM_OFF"""
     if ledger is None:
         return
-    camera = PPE_CAMERA if alarm.kind == "PPE" else ENV_CAMERA
+    # 카메라 1대 전환 모드에서는 설정과 다른 카메라가 감지할 수 있어, 경보에 적힌 번호를 먼저 쓴다
+    camera = getattr(alarm, "camera", None)
+    if camera is None:
+        camera = PPE_CAMERA if alarm.kind == "PPE" else ENV_CAMERA
     # detail 은 호출하는 쪽에서 지금 값으로 만들어 넘긴다 (alarm.reasons 는 감지 스레드가 바꿀 수 있음)
     _ledger_worker.submit(_write, camera, alarm.kind, event, detail, image_path)
 
