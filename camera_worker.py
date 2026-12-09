@@ -230,6 +230,10 @@ class CameraWorker(threading.Thread):
                     views.append(view)
                     for alarm, event in events:
                         if event:
+                            if event == "ON":
+                                # 장부에 남길 실제 카메라 번호. 카메라가 넘어갈 때는 경보를 먼저
+                                # 끄므로(reset), 추가 사진과 OFF 도 이 번호가 맞다
+                                alarm.camera = self.camera
                             self.events_q.put((alarm, event, view))
                 self.set_views(views)
         except Exception:
