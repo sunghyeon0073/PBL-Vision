@@ -19,10 +19,16 @@ def check_violation(dets):
     dets: [(클래스명, [x1,y1,x2,y2]), ...]
     반환: (위반 여부, 이유 리스트)
     """
-    persons = [b for n, b in dets if n == "Person"]
-    helmets = [b for n, b in dets if n == "Hardhat"]
-    vests = [b for n, b in dets if n == "Safety Vest"]
-    names = {n for n, _ in dets}
+    persons, helmets, vests = [], [], []
+    names = set()
+    for n, b in dets:
+        names.add(n)
+        if n == "Person":
+            persons.append(b)
+        elif n == "Hardhat":
+            helmets.append(b)
+        elif n == "Safety Vest":
+            vests.append(b)
     reasons = []
 
     # 1) 미착용이 직접 감지되면 바로 위반
@@ -60,6 +66,7 @@ class PPEDetector:
         if not self.ids:
             raise ValueError(f"PPE 모델 클래스 {list(self.model.names.values())} 중 CONF_TABLE과 맞는 이름이 없습니다.")
         self.min_conf = min(CONF_TABLE.values())
+        self._names = self.model.names          # 클래스 id -> 이름 조회용 (매 프레임 재조회 방지)
         self.camera = camera
         self.alarm = Alarm("PPE", PPE_ON_FRAMES, PPE_OFF_FRAMES)
         self.alarms = [self.alarm]
@@ -71,12 +78,20 @@ class PPEDetector:
                                     classes=self.ids, verbose=False)[0]
         ms = (time.time() - t0) * 1000
 
+        # 텐서→파이썬 변환을 박스별이 아니라 한 번에 (CPU→GPU 동기화/슬라이스 오버헤드 절감)
         dets, boxes = [], []
-        for c, cf, xyxy in zip(result.boxes.cls, result.boxes.conf, result.boxes.xyxy):
-            n = self.model.names[int(c)]
-            if float(cf) >= CONF_TABLE[n]:
-                dets.append((n, xyxy.tolist()))
-                boxes.append((n, float(cf), xyxy.tolist()))
+        box_data = result.boxes
+        if box_data is not None and len(box_data) > 0:
+            cls_np = box_data.cls.detach().cpu().numpy()
+            conf_np = box_data.conf.detach().cpu().numpy()
+            xyxy_np = box_data.xyxy.detach().cpu().numpy()
+            for i in range(len(cls_np)):
+                n = self._names[int(cls_np[i])]
+                cf = float(conf_np[i])
+                if cf >= CONF_TABLE[n]:
+                    xyxy = xyxy_np[i].tolist()
+                    dets.append((n, xyxy))
+                    boxes.append((n, cf, xyxy))
 
         violation, now_reasons = check_violation(dets)
         event = self.alarm.update(violation, now_reasons)

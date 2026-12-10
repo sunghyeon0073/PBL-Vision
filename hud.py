@@ -8,7 +8,9 @@
 한글은 PIL로 그린다 (맑은 고딕 / 나눔고딕). 폰트가 없으면 영어로 표시.
 """
 import math
+import threading
 import time
+from collections import OrderedDict
 from datetime import datetime
 from pathlib import Path
 
@@ -53,13 +55,88 @@ _font_path = {b: next((p for p in c if Path(p).exists()), None) for b, c in FONT
 _font_path[True] = _font_path[True] or _font_path[False]
 KOREAN = _font_path[False] is not None
 _fonts = {}
+_fonts_lock = threading.Lock()
 
 
 def _font(size, bold=False):
     key = (size, bold)
-    if key not in _fonts:
-        _fonts[key] = ImageFont.truetype(_font_path[bold], size)
-    return _fonts[key]
+    font = _fonts.get(key)
+    if font is None:
+        with _fonts_lock:
+            font = _fonts.get(key)
+            if font is None:
+                font = ImageFont.truetype(_font_path[bold], size)
+                _fonts[key] = font
+    return font
+
+
+# ----- 텍스트 스프라이트 캐시 -----
+# 한글 텍스트를 매 프레임 전체 프레임 PIL 변환으로 그리지 않고, 문자열별로 한 번만
+# 투명 타일(RGBA)로 렌더링해 캐시한 뒤 필요한 위치에만 알파 합성한다.
+# 캐시는 LRU로 제한해 FPS/시계처럼 계속 바뀌는 문자열이 무한히 쌓이지 않게 한다.
+_SPRITE_CACHE_MAX = 512
+_sprite_cache = OrderedDict()      # (text,size,color,bold,anchor) -> (rgba_array, x_off, y_off)
+_sprite_lock = threading.Lock()
+_probe_img = Image.new("RGB", (1, 1))
+_probe_draw = ImageDraw.Draw(_probe_img)
+_text_len_cache = {}               # (text,size,bold) -> getlength 결과 (작은 문자열 집합이라 상한 불필요)
+
+
+def _get_sprite(text, size, color, bold, anchor):
+    """텍스트를 RGBA 스프라이트로 렌더링 (캐시). 반환: (배열, x오프셋, y오프셋)
+
+    오프셋은 '앵커 지점' 기준 스프라이트 좌상단 위치. 스프라이트 (0,0)은
+    이미지 좌표 (anchor_xy + offset) 에 해당한다.
+    """
+    key = (text, size, color, bold, anchor)
+    with _sprite_lock:
+        hit = _sprite_cache.get(key)
+        if hit is not None:
+            _sprite_cache.move_to_end(key)
+            return hit
+        if len(_sprite_cache) >= _SPRITE_CACHE_MAX:
+            _sprite_cache.popitem(last=False)
+        sprite = _render_sprite(text, size, color, bold, anchor)
+        _sprite_cache[key] = sprite
+        return sprite
+
+
+def _render_sprite(text, size, color, bold, anchor):
+    font = _font(size, bold)
+    # 앵커를 (0,0)에 놓았을 때 잉크가 차지하는 영역
+    x0, y0, x1, y1 = _probe_draw.textbbox((0, 0), text, font=font, anchor=anchor)
+    w, h = max(1, x1 - x0), max(1, y1 - y0)
+    tile = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    # 타일 위에서 같은 앵커를 (-x0,-y0)에 두면 잉크 좌상단이 (0,0)이 된다
+    ImageDraw.Draw(tile).text((-x0, -y0), text, font=font, anchor=anchor,
+                              fill=(*color[::-1], 255))
+    return np.asarray(tile), x0, y0
+
+
+def _blit_text(img, sprite, ax, ay):
+    """스프라이트를 img의 (ax,ay) 앵커 위치에 알파 합성 (BGR 이미지)"""
+    rgba, ox, oy = sprite
+    px, py = int(ax + ox), int(ay + oy)
+    rh, rw = rgba.shape[:2]
+    H, W = img.shape[:2]
+    # 경계 클리핑
+    sx = max(0, -px)
+    sy = max(0, -py)
+    dx = max(0, px)
+    dy = max(0, py)
+    cw = min(rw - sx, W - dx)
+    ch = min(rh - sy, H - dy)
+    if cw <= 0 or ch <= 0:
+        return
+    src = rgba[sy:sy + ch, sx:sx + cw]
+    dst = img[dy:dy + ch, dx:dx + cw]
+    a = src[:, :, 3:4].astype(np.float32) * (1.0 / 255.0)
+    # PIL 원본은 RGB 공간에서 합성 후 BGR로 변환 — 채널별 선형 혼합이라
+    # BGR에서 직접 합성해도 결과가 동일하다 (채널 독립)
+    rgb = src[:, :, :3]
+    blended = (rgb[:, :, ::-1].astype(np.float32) * a
+               + dst.astype(np.float32) * (1.0 - a))
+    dst[:] = blended.astype(np.uint8)
 
 
 class _Text:
@@ -82,15 +159,25 @@ class _Text:
                 y += h // 2 if anchor[1] == "m" else h if anchor[1] == "a" else 0
                 cv2.putText(img, text, (int(x), int(y)), cv2.FONT_HERSHEY_SIMPLEX, scale, color, 1, cv2.LINE_AA)
             return img
-        pil = Image.fromarray(cv2.cvtColor(img, cv2.COLOR_BGR2RGB))
-        draw = ImageDraw.Draw(pil)
+        # 한글: 캐시된 텍스트 스프라이트를 해당 위치에만 알파 합성.
+        # 전체 프레임 BGR→RGB→PIL→RGB→BGR 변환(프레임당 2회 대용량 복사)을 없앤다.
         for text, xy, size, color, bold, anchor in self.items:
-            draw.text(xy, text, font=_font(size, bold), fill=color[::-1], anchor=anchor)
-        return cv2.cvtColor(np.asarray(pil), cv2.COLOR_RGB2BGR)
+            _blit_text(img, _get_sprite(text, size, color, bold, anchor), *xy)
+        return img
 
 
 def _label(ko, en):
     return ko if KOREAN else en
+
+
+def _text_width(text, size, bold):
+    """PIL 글자 폭 — 같은 문자열은 매 프레임 반복 측정하지 않는다"""
+    key = (text, size, bold)
+    w = _text_len_cache.get(key)
+    if w is None:
+        w = _font(size, bold).getlength(text)
+        _text_len_cache[key] = w
+    return w
 
 
 def _panel(img, x1, y1, x2, y2, color=DARK, alpha=0.6):
@@ -122,7 +209,7 @@ def _draw_boxes(img, txt, dets):
         cv2.rectangle(img, (x1, y1), (x2, y2), color, 1, cv2.LINE_AA)
         _brackets(img, x1, y1, x2, y2, color)
         label = f"{_label(ko, en)} {conf * 100:.0f}%"
-        tw = _font(13, True).getlength(label) if KOREAN else len(label) * 8
+        tw = _text_width(label, 13, True) if KOREAN else len(label) * 8
         lw = int(tw + 14)
         if name == "Person":          # 사람 라벨은 박스 오른쪽 위, 장비 라벨은 박스 안쪽 왼쪽 위 (겹침 방지)
             ly = y1 - 22 if y1 > 70 else y1 + 2
@@ -152,7 +239,7 @@ def _top_bar(img, txt, title, state, now):
     cv2.line(img, (0, 44), (W, 44), CYAN, 1)
     cv2.circle(img, (20, 22), 6, CYAN, -1, cv2.LINE_AA)
     txt.add(title, (34, 22), 17, WHITE, True, "lm")
-    tw = _font(17, True).getlength(title) if KOREAN else len(title) * 10
+    tw = _text_width(title, 17, True) if KOREAN else len(title) * 10
     txt.add(f"CAM {state['camera']:02d}", (int(34 + tw + 16), 22), 13, GRAY, False, "lm")
     if int(now * 2) % 2 == 0:
         cv2.circle(img, (W - 250, 22), 5, RED, -1, cv2.LINE_AA)
@@ -242,11 +329,11 @@ def draw(frame, dets, state):
 
 
 def switch_hint(img, ko, en):
-    """전환 모드: 상단 바 아래 왼쪽에 '클릭하면 전환' 안내 버튼"""
-    img = img.copy()
+    """전환 모드: 상단 바 아래 왼쪽에 '클릭하면 전환' 안내 버튼.
+    img를 직접 수정해 반환한다 — 호출자는 매번 새로 합성한 화면 버퍼를 넘겨야 한다."""
     txt = _Text()
     label = _label(ko, en)
-    tw = _font(13, True).getlength(label) if KOREAN else len(label) * 8
+    tw = _text_width(label, 13, True) if KOREAN else len(label) * 8
     _pill(img, txt, 10, 52, int(tw + 24), 26, CYAN, label, 13, True, 0.55)
     return txt.render(img)
 

@@ -30,7 +30,21 @@ IMAGE_UPLOAD_URL = "https://kapi.kakao.com/v2/api/talk/message/image/upload"
 
 COOLDOWN_SEC = 60          # 같은 종류의 알림은 이 시간 안에 다시 보내지 않음
 _last_sent = {}
+_alert_lock = threading.Lock()     # 쿨다운 검사~표시를 원자적으로 — 동시 중복 전송 방지
 _token_lock = threading.Lock()
+
+# 설정 파일 캐시: (mtime_ns, size)가 바뀌면 다시 읽는다 — pick/setup 수정이 즉시 반영됨
+_config_cache = {"key": None, "cfg": None}
+# 스레드별 requests.Session — keep-alive 연결 재사용 (알림 스레드/해시 스레드 각각)
+_tls = threading.local()
+
+
+def _session():
+    s = getattr(_tls, "session", None)
+    if s is None:
+        s = requests.Session()
+        _tls.session = s
+    return s
 
 
 # ---------- 설정 / 토큰 파일 ----------
@@ -58,13 +72,19 @@ def setup_config():
 
 
 def load_config():
+    """kakao_config.json을 읽는다. 파일이 바뀌지 않았으면 캐시를 반환한다."""
     if not CONFIG_FILE.exists():
         sys.exit("kakao_config.json 이 없습니다. 먼저 python kakao_notify.py setup 을 실행하세요.")
-    cfg = dict(DEFAULT_CONFIG)
-    cfg.update(json.loads(CONFIG_FILE.read_text(encoding="utf-8")))
-    if not cfg["rest_api_key"]:
-        sys.exit("REST API 키가 비어 있습니다. python kakao_notify.py setup 을 실행하세요.")
-    return cfg
+    st = CONFIG_FILE.stat()
+    key = (st.st_mtime_ns, st.st_size)
+    if _config_cache["key"] != key:
+        cfg = dict(DEFAULT_CONFIG)
+        cfg.update(json.loads(CONFIG_FILE.read_text(encoding="utf-8")))
+        if not cfg["rest_api_key"]:
+            sys.exit("REST API 키가 비어 있습니다. python kakao_notify.py setup 을 실행하세요.")
+        _config_cache["key"] = key
+        _config_cache["cfg"] = cfg
+    return dict(_config_cache["cfg"])   # 사본 반환 — 호출자가 수정해도 캐시가 오염되지 않게
 
 
 def save_token(data, old=None):
@@ -91,7 +111,7 @@ def auth_url(cfg, scope="talk_message"):
 
 
 def issue_token(cfg, code):
-    r = requests.post(TOKEN_URL, data=_secret(cfg, {
+    r = _session().post(TOKEN_URL, data=_secret(cfg, {
         "grant_type": "authorization_code", "client_id": cfg["rest_api_key"],
         "redirect_uri": cfg["redirect_uri"], "code": code}), timeout=10)
     r.ok or print(r.text); r.raise_for_status()
@@ -110,7 +130,7 @@ def _load_or_refresh_token(cfg):
     token = json.loads(TOKEN_FILE.read_text(encoding="utf-8"))
     if time.time() < token.get("expires_at", 0):
         return token["access_token"]
-    r = requests.post(TOKEN_URL, data=_secret(cfg, {
+    r = _session().post(TOKEN_URL, data=_secret(cfg, {
         "grant_type": "refresh_token", "client_id": cfg["rest_api_key"],
         "refresh_token": token["refresh_token"]}), timeout=10)
     r.ok or print(r.text); r.raise_for_status()
@@ -121,7 +141,7 @@ def _load_or_refresh_token(cfg):
 def upload_image(cfg, image_path):
     """사진 파일을 카카오 서버에 올리고 메시지에 넣을 이미지 URL을 받는다 (5MB 미만)"""
     with open(image_path, "rb") as fp:
-        r = requests.post(IMAGE_UPLOAD_URL,
+        r = _session().post(IMAGE_UPLOAD_URL,
                           headers={"Authorization": f"KakaoAK {cfg['rest_api_key']}"},
                           files={"file": fp}, timeout=20)
     r.ok or print(r.text); r.raise_for_status()
@@ -155,7 +175,7 @@ def _template(cfg, text, image=None):
 def send_to_me(text, image=None):
     cfg = load_config()
     headers = {"Authorization": f"Bearer {get_access_token(cfg)}"}
-    r = requests.post(MEMO_URL, headers=headers,
+    r = _session().post(MEMO_URL, headers=headers,
                       data={"template_object": _template(cfg, text, image)}, timeout=10)
     r.ok or print(r.text); r.raise_for_status()
     return r.json()
@@ -167,7 +187,7 @@ def send_to_friends(text, uuids=None, image=None):
     if not uuids:
         return None
     headers = {"Authorization": f"Bearer {get_access_token(cfg)}"}
-    r = requests.post(FRIEND_SEND_URL, headers=headers, data={
+    r = _session().post(FRIEND_SEND_URL, headers=headers, data={
         "receiver_uuids": json.dumps(uuids[:5]),
         "template_object": _template(cfg, text, image)}, timeout=10)
     r.ok or print(r.text); r.raise_for_status()
@@ -178,7 +198,7 @@ def list_friends():
     cfg = load_config()
     headers = {"Authorization": f"Bearer {get_access_token(cfg)}"}
     # friend_order 기본값(favorite)으로 부르면 즐겨찾기 안 한 친구가 빠질 수 있어 닉네임 순으로 전체 조회
-    r = requests.get(FRIENDS_URL, headers=headers,
+    r = _session().get(FRIENDS_URL, headers=headers,
                      params={"friend_order": "nickname", "limit": 100}, timeout=10)
     r.ok or print(r.text); r.raise_for_status()
     return r.json()
@@ -187,24 +207,44 @@ def list_friends():
 def send_alert(text, kind="default", image_path=None):
     """감지 프로그램에서 부르는 함수. 같은 kind는 COOLDOWN_SEC 동안 한 번만 보낸다.
     image_path를 주면 사진을 올려서 사진이 들어간 메시지로 보낸다 (실패하면 글자만 보냄).
-    실패해도 감지 프로그램이 멈추지 않도록 예외를 삼키고 False를 돌려준다."""
+    실패해도 감지 프로그램이 멈추지 않도록 예외를 삼키고 False를 돌려준다.
+
+    - 쿨다운 표시는 전송 '시도' 시점에 원자적으로 걸어 동시 중복 전송을 막고,
+      실제로 한 채널이라도 배달되면 유지, 전부 실패하면 되돌려 다음 이벤트에서 재시도한다.
+    - 나에게/친구에게는 서로 독립적으로 시도한다 (한쪽 실패가 다른 쪽을 건너뛰게 하지 않음).
+    """
     now = time.time()
-    if now - _last_sent.get(kind, 0) < COOLDOWN_SEC:
-        return False
-    _last_sent[kind] = now
+    with _alert_lock:
+        if now - _last_sent.get(kind, 0) < COOLDOWN_SEC:
+            return False
+        _last_sent[kind] = now          # 전송 중 표시 — 동시 호출의 중복 전송 방지
     image = None
     if image_path:
         try:
             image = upload_image(load_config(), image_path)
         except Exception as e:
             print(f"[카카오 사진 업로드 실패, 글자만 보냄] {e}")
+    delivered = False
     try:
         send_to_me(text, image)
-        send_to_friends(text, image=image)
-        return True
-    except Exception as e:
-        print(f"[카카오 알림 실패] {e}")
+        delivered = True
+    except (Exception, SystemExit) as e:
+        print(f"[카카오 알림 실패: 나] {e}")
+    try:
+        result = send_to_friends(text, image=image)
+        if result is None:
+            pass                        # 등록된 친구가 없으면 me 결과만이 기준
+        elif result.get("successful_receiver_uuids") or not result.get("failure_info"):
+            delivered = True
+        else:
+            print(f"[카카오 알림 친구 전송 실패] {result.get('failure_info')}")
+    except (Exception, SystemExit) as e:
+        print(f"[카카오 알림 실패: 친구] {e}")
+    if not delivered:
+        with _alert_lock:
+            _last_sent[kind] = 0.0       # 전부 실패 — 쿨다운을 소비하지 않아 재시도 가능하게
         return False
+    return True
 
 
 def send_hash(seq, digest, label=""):

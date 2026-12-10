@@ -36,6 +36,7 @@ from camera_worker import CameraWorker, Failover
 from config import BASE_DIR, ENV_CAMERA, PPE_CAMERA, RELAY_PINS, VIEW_HEIGHT
 from detectors import EnvDetector, PPEDetector
 from events import handle_event, open_log
+import events as events_mod
 from hardware import find_model, set_relay
 
 
@@ -89,10 +90,13 @@ def main():
         relay_state[pin] = False
 
     f, writer = open_log()
+    events_mod.start_recorder(writer, f)   # JPEG/CSV 기록은 별도 스레드 — 메인 루프 블로킹 방지
     WINDOW = "AI Safety Monitor"
     cv2.namedWindow(WINDOW, cv2.WINDOW_NORMAL | cv2.WINDOW_KEEPRATIO)
     full = False
     n_views = None   # 화면 개수가 바뀌면 창 크기를 다시 맞춘다
+    no_cam_view = hud.no_signal(PPE_CAMERA, "NO CAMERA")
+    screen_cache = {"key": None, "img": None}   # 변화가 없으면 합성 결과 재사용
 
     def on_mouse(event, x, y, flags, param):
         if event == cv2.EVENT_LBUTTONDOWN and failover.switcher:
@@ -123,17 +127,25 @@ def main():
             switcher = failover.switcher
             views = [v for w in workers for v in w.get_views()]
             if not views:
-                views = [hud.no_signal(PPE_CAMERA, "NO CAMERA")]
+                views = [no_cam_view]
             if len(views) != n_views and not full:
                 n_views = len(views)
                 cv2.resizeWindow(WINDOW, 640 * n_views, VIEW_HEIGHT)
-            screen = side_by_side(views)
-            if switcher:
-                if isinstance(switcher.active_detector(), PPEDetector):
-                    screen = hud.switch_hint(screen, "클릭: 화재·연기 감지로 전환", "CLICK: FIRE MONITOR")
-                else:
-                    screen = hud.switch_hint(screen, "클릭: 안전장비 감지로 전환", "CLICK: PPE MONITOR")
-            cv2.imshow(WINDOW, screen)
+            # 화면 합성 캐시: 모든 워커의 뷰 버전과 전환 상태가 같으면 이전 결과 재사용.
+            # (연결 끊김·전환 대기 등 화면이 그대로인 동안 resize+hconcat+힌트 렌더링 생략)
+            comp_key = (tuple((id(w), w.views_rev) for w in workers),
+                        id(switcher), switcher.active if switcher else None,
+                        isinstance(switcher.active_detector(), PPEDetector) if switcher else False)
+            if comp_key != screen_cache["key"]:
+                screen = side_by_side(views)
+                if switcher:
+                    if isinstance(switcher.active_detector(), PPEDetector):
+                        screen = hud.switch_hint(screen, "클릭: 화재·연기 감지로 전환", "CLICK: FIRE MONITOR")
+                    else:
+                        screen = hud.switch_hint(screen, "클릭: 안전장비 감지로 전환", "CLICK: PPE MONITOR")
+                screen_cache["key"] = comp_key
+                screen_cache["img"] = screen
+            cv2.imshow(WINDOW, screen_cache["img"])
             key = cv2.waitKey(15) & 0xFF
             if key == ord("q"):
                 break
@@ -150,6 +162,14 @@ def main():
             w.stop_flag.set()
         for w in workers:
             w.join(timeout=3)
+        # 워커 종료 후 남은 경보 이벤트를 먼저 기록 큐에 넣고, 레코더가 다 처리할 때까지 기다린다
+        while True:
+            try:
+                alarm, event, view = events_q.get_nowait()
+            except queue.Empty:
+                break
+            handle_event(alarm, event, view, writer, f)
+        events_mod.shutdown()       # 대기 중인 스냅샷/CSV/알림을 모두 처리
         for pin in pins:
             set_relay(pin, False)   # 종료할 때 경고등은 반드시 끄기
         cv2.destroyAllWindows()
