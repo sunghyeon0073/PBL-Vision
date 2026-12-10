@@ -1,0 +1,552 @@
+{
+  "tag": "baseline",
+  "timestamp": "2026-12-10 20:48:25",
+  "meta": {
+    "python": "3.13.7",
+    "iters": 200,
+    "cpu_count": 8,
+    "platform": "win32"
+  },
+  "results": {
+    "hud_draw": {
+      "n": 200,
+      "mean_ms": 5.889178500328853,
+      "p50_ms": 5.40750000072876,
+      "p95_ms": 7.727800002612639,
+      "p99_ms": 9.058299998287112,
+      "min_ms": 4.932399999233894,
+      "max_ms": 9.406299999682233,
+      "fps": 169.80296996332507,
+      "status": "ok",
+      "kind": "mock",
+      "note": "PPE 화면 HUD (한글 폰트 사용 시)",
+      "iters": 200,
+      "warmup": 20,
+      "cpu_before": {
+        "cpu_percent": 0.0,
+        "mem_rss_mb": 256.94921875,
+        "mem_vms_mb": 496.7734375,
+        "threads": 14
+      },
+      "cpu_after": {
+        "cpu_percent": 0.0,
+        "mem_rss_mb": 259.9609375,
+        "mem_vms_mb": 500.3125,
+        "threads": 14
+      }
+    },
+    "hud_draw_alarm": {
+      "n": 200,
+      "mean_ms": 7.894488999954774,
+      "p50_ms": 7.8035999977146275,
+      "p95_ms": 10.460299999976996,
+      "p99_ms": 12.332299993431661,
+      "min_ms": 6.388699999661185,
+      "max_ms": 13.20530000521103,
+      "fps": 126.67064328112039,
+      "status": "ok",
+      "kind": "mock",
+      "note": "",
+      "iters": 200,
+      "warmup": 20,
+      "cpu_before": {
+        "cpu_percent": 0.0,
+        "mem_rss_mb": 260.44921875,
+        "mem_vms_mb": 500.3125,
+        "threads": 14
+      },
+      "cpu_after": {
+        "cpu_percent": 0.0,
+        "mem_rss_mb": 260.66015625,
+        "mem_vms_mb": 500.33984375,
+        "threads": 14
+      }
+    },
+    "hud_draw_many_dets": {
+      "n": 100,
+      "mean_ms": 8.68227900013153,
+      "p50_ms": 8.616600003733765,
+      "p95_ms": 10.760999997728504,
+      "p99_ms": 14.29150000330992,
+      "min_ms": 7.253399999171961,
+      "max_ms": 14.569300001312513,
+      "fps": 115.17713263819911,
+      "status": "ok",
+      "kind": "mock",
+      "note": "",
+      "iters": 100,
+      "warmup": 20,
+      "cpu_before": {
+        "cpu_percent": 0.0,
+        "mem_rss_mb": 260.66015625,
+        "mem_vms_mb": 500.33984375,
+        "threads": 14
+      },
+      "cpu_after": {
+        "cpu_percent": 0.0,
+        "mem_rss_mb": 260.66015625,
+        "mem_vms_mb": 500.33984375,
+        "threads": 14
+      }
+    },
+    "hud_draw_env": {
+      "n": 200,
+      "mean_ms": 3.8533600003574975,
+      "p50_ms": 3.4555000020191073,
+      "p95_ms": 5.732199999329168,
+      "p99_ms": 6.999000004725531,
+      "min_ms": 3.1024999989313073,
+      "max_ms": 11.284899999736808,
+      "fps": 259.5137749671,
+      "status": "ok",
+      "kind": "mock",
+      "note": "",
+      "iters": 200,
+      "warmup": 20,
+      "cpu_before": {
+        "cpu_percent": 0.0,
+        "mem_rss_mb": 260.66015625,
+        "mem_vms_mb": 500.33984375,
+        "threads": 14
+      },
+      "cpu_after": {
+        "cpu_percent": 0.0,
+        "mem_rss_mb": 260.66015625,
+        "mem_vms_mb": 500.33984375,
+        "threads": 14
+      }
+    },
+    "hud_draw_env_alarm": {
+      "n": 200,
+      "mean_ms": 5.251815500050725,
+      "p50_ms": 4.870199998549651,
+      "p95_ms": 6.889199998113327,
+      "p99_ms": 7.45920000190381,
+      "min_ms": 4.48340000002645,
+      "max_ms": 8.095700002741069,
+      "fps": 190.4103447636996,
+      "status": "ok",
+      "kind": "mock",
+      "note": "",
+      "iters": 200,
+      "warmup": 20,
+      "cpu_before": {
+        "cpu_percent": 0.0,
+        "mem_rss_mb": 260.66015625,
+        "mem_vms_mb": 500.33984375,
+        "threads": 14
+      },
+      "cpu_after": {
+        "cpu_percent": 0.0,
+        "mem_rss_mb": 260.67578125,
+        "mem_vms_mb": 500.33984375,
+        "threads": 14
+      }
+    },
+    "hud_no_signal": {
+      "n": 200,
+      "mean_ms": 2.887864999793237,
+      "p50_ms": 2.6805999950738624,
+      "p95_ms": 3.73030000628205,
+      "p99_ms": 4.167300001427066,
+      "min_ms": 2.4657999965711497,
+      "max_ms": 5.023099998652469,
+      "fps": 346.2765745876615,
+      "status": "ok",
+      "kind": "mock",
+      "note": "",
+      "iters": 200,
+      "warmup": 20,
+      "cpu_before": {
+        "cpu_percent": 0.0,
+        "mem_rss_mb": 260.67578125,
+        "mem_vms_mb": 500.33984375,
+        "threads": 14
+      },
+      "cpu_after": {
+        "cpu_percent": 0.0,
+        "mem_rss_mb": 260.75390625,
+        "mem_vms_mb": 500.36328125,
+        "threads": 14
+      }
+    },
+    "hud_switch_hint": {
+      "n": 200,
+      "mean_ms": 1.7574899996907334,
+      "p50_ms": 1.6241999983321875,
+      "p95_ms": 2.1837999956915155,
+      "p99_ms": 2.3262000031536445,
+      "min_ms": 1.485000000684522,
+      "max_ms": 2.5085999950533733,
+      "fps": 568.9932802894871,
+      "status": "ok",
+      "kind": "mock",
+      "note": "",
+      "iters": 200,
+      "warmup": 20,
+      "cpu_before": {
+        "cpu_percent": 0.0,
+        "mem_rss_mb": 260.75390625,
+        "mem_vms_mb": 500.36328125,
+        "threads": 14
+      },
+      "cpu_after": {
+        "cpu_percent": 0.0,
+        "mem_rss_mb": 260.796875,
+        "mem_vms_mb": 500.36328125,
+        "threads": 14
+      }
+    },
+    "compose_2cam": {
+      "n": 200,
+      "mean_ms": 0.7249610002327245,
+      "p50_ms": 0.6422000005841255,
+      "p95_ms": 0.9445000032428652,
+      "p99_ms": 1.021800002490636,
+      "min_ms": 0.6150000044726767,
+      "max_ms": 1.2414000011631288,
+      "fps": 1379.3845457603697,
+      "status": "ok",
+      "kind": "mock",
+      "note": "",
+      "iters": 200,
+      "warmup": 20,
+      "cpu_before": {
+        "cpu_percent": 0.0,
+        "mem_rss_mb": 260.796875,
+        "mem_vms_mb": 500.36328125,
+        "threads": 14
+      },
+      "cpu_after": {
+        "cpu_percent": 0.0,
+        "mem_rss_mb": 260.83203125,
+        "mem_vms_mb": 500.36328125,
+        "threads": 14
+      }
+    },
+    "compose_1cam_dup": {
+      "n": 200,
+      "mean_ms": 0.7432729997526621,
+      "p50_ms": 0.665700004901737,
+      "p95_ms": 1.0123999963980168,
+      "p99_ms": 1.1143000010633841,
+      "min_ms": 0.6205000026966445,
+      "max_ms": 1.2141000042902306,
+      "fps": 1345.4006809513712,
+      "status": "ok",
+      "kind": "mock",
+      "note": "",
+      "iters": 200,
+      "warmup": 20,
+      "cpu_before": {
+        "cpu_percent": 0.0,
+        "mem_rss_mb": 260.83203125,
+        "mem_vms_mb": 500.36328125,
+        "threads": 14
+      },
+      "cpu_after": {
+        "cpu_percent": 0.0,
+        "mem_rss_mb": 260.83203125,
+        "mem_vms_mb": 500.36328125,
+        "threads": 14
+      }
+    },
+    "check_violation": {
+      "n": 200,
+      "mean_ms": 0.003226999942853581,
+      "p50_ms": 0.0032000025385059416,
+      "p95_ms": 0.0034000040614046156,
+      "p99_ms": 0.0034999975468963385,
+      "min_ms": 0.0030999945010989904,
+      "max_ms": 0.0036999990697950125,
+      "fps": 309885.34791101265,
+      "status": "ok",
+      "kind": "mock",
+      "note": "",
+      "iters": 200,
+      "warmup": 20,
+      "cpu_before": {
+        "cpu_percent": 0.0,
+        "mem_rss_mb": 260.83203125,
+        "mem_vms_mb": 500.36328125,
+        "threads": 14
+      },
+      "cpu_after": {
+        "cpu_percent": 0.0,
+        "mem_rss_mb": 260.83203125,
+        "mem_vms_mb": 500.36328125,
+        "threads": 14
+      }
+    },
+    "check_violation_many": {
+      "n": 200,
+      "mean_ms": 0.013476499916578177,
+      "p50_ms": 0.01340000017080456,
+      "p95_ms": 0.014000004739500582,
+      "p99_ms": 0.014699995517730713,
+      "min_ms": 0.012999997125007212,
+      "max_ms": 0.018900005670730025,
+      "fps": 74203.24314103585,
+      "status": "ok",
+      "kind": "mock",
+      "note": "",
+      "iters": 200,
+      "warmup": 20,
+      "cpu_before": {
+        "cpu_percent": 0.0,
+        "mem_rss_mb": 260.83203125,
+        "mem_vms_mb": 500.36328125,
+        "threads": 14
+      },
+      "cpu_after": {
+        "cpu_percent": 0.0,
+        "mem_rss_mb": 260.83203125,
+        "mem_vms_mb": 500.36328125,
+        "threads": 14
+      }
+    },
+    "light_check": {
+      "n": 200,
+      "mean_ms": 0.10168500033614691,
+      "p50_ms": 0.09719999798107892,
+      "p95_ms": 0.12299999798415229,
+      "p99_ms": 0.14699999883305281,
+      "min_ms": 0.09549999958835542,
+      "max_ms": 0.1714999962132424,
+      "fps": 9834.292144310695,
+      "status": "ok",
+      "kind": "mock",
+      "note": "",
+      "iters": 200,
+      "warmup": 20,
+      "cpu_before": {
+        "cpu_percent": 0.0,
+        "mem_rss_mb": 260.83203125,
+        "mem_vms_mb": 500.36328125,
+        "threads": 14
+      },
+      "cpu_after": {
+        "cpu_percent": 0.0,
+        "mem_rss_mb": 260.83203125,
+        "mem_vms_mb": 500.36328125,
+        "threads": 14
+      }
+    },
+    "alarm_update": {
+      "n": 200,
+      "mean_ms": 0.00034150012652389705,
+      "p50_ms": 0.000300002284348011,
+      "p95_ms": 0.000400003045797348,
+      "p99_ms": 0.000500003807246685,
+      "min_ms": 0.000200001522898674,
+      "max_ms": 0.0011000010999850929,
+      "fps": 2928256.601773245,
+      "status": "ok",
+      "kind": "mock",
+      "note": "",
+      "iters": 200,
+      "warmup": 20,
+      "cpu_before": {
+        "cpu_percent": 0.0,
+        "mem_rss_mb": 260.83203125,
+        "mem_vms_mb": 500.36328125,
+        "threads": 14
+      },
+      "cpu_after": {
+        "cpu_percent": 15.5,
+        "mem_rss_mb": 260.83203125,
+        "mem_vms_mb": 500.36328125,
+        "threads": 14
+      }
+    },
+    "jpeg_encode": {
+      "n": 200,
+      "mean_ms": 2.2645915001339745,
+      "p50_ms": 2.175800000259187,
+      "p95_ms": 2.6765000002342276,
+      "p99_ms": 2.9649999996763654,
+      "min_ms": 1.897800000733696,
+      "max_ms": 3.2983999990392476,
+      "fps": 441.58074422730965,
+      "status": "ok",
+      "kind": "mock",
+      "note": "",
+      "iters": 200,
+      "warmup": 20,
+      "cpu_before": {
+        "cpu_percent": 0.0,
+        "mem_rss_mb": 260.83203125,
+        "mem_vms_mb": 500.36328125,
+        "threads": 14
+      },
+      "cpu_after": {
+        "cpu_percent": 0.0,
+        "mem_rss_mb": 261.171875,
+        "mem_vms_mb": 500.36328125,
+        "threads": 14
+      }
+    },
+    "jpeg_encode_write": {
+      "n": 200,
+      "mean_ms": 3.3028899999771966,
+      "p50_ms": 3.242799997678958,
+      "p95_ms": 4.350199997134041,
+      "p99_ms": 4.66930000402499,
+      "min_ms": 2.7079999999841675,
+      "max_ms": 4.684999999881256,
+      "fps": 302.76515415496857,
+      "status": "ok",
+      "kind": "mock",
+      "note": "",
+      "iters": 200,
+      "warmup": 20,
+      "cpu_before": {
+        "cpu_percent": 0.0,
+        "mem_rss_mb": 261.171875,
+        "mem_vms_mb": 500.36328125,
+        "threads": 14
+      },
+      "cpu_after": {
+        "cpu_percent": 0.0,
+        "mem_rss_mb": 261.171875,
+        "mem_vms_mb": 500.36328125,
+        "threads": 14
+      }
+    },
+    "save_snapshot": {
+      "n": 50,
+      "mean_ms": 3.782266000052914,
+      "p50_ms": 3.5792999988188967,
+      "p95_ms": 4.691800000728108,
+      "p99_ms": 8.65440000052331,
+      "min_ms": 3.014000001712702,
+      "max_ms": 8.65440000052331,
+      "fps": 264.39176937476367,
+      "status": "ok",
+      "kind": "mock",
+      "note": "JPEG 인코딩+파일 쓰기+CSV (async 이전의 동기 비용)",
+      "iters": 50,
+      "warmup": 20,
+      "cpu_before": {
+        "cpu_percent": 0.0,
+        "mem_rss_mb": 261.171875,
+        "mem_vms_mb": 500.36328125,
+        "threads": 14
+      },
+      "cpu_after": {
+        "cpu_percent": 0.0,
+        "mem_rss_mb": 261.171875,
+        "mem_vms_mb": 500.36328125,
+        "threads": 14
+      }
+    },
+    "handle_event_enqueue": {
+      "n": 100,
+      "mean_ms": 3.7013309996109456,
+      "p50_ms": 3.638700000010431,
+      "p95_ms": 4.284300004655961,
+      "p99_ms": 4.553999999188818,
+      "min_ms": 3.149600001052022,
+      "max_ms": 5.837899996549822,
+      "fps": 270.1730810092672,
+      "status": "ok",
+      "kind": "mock",
+      "note": "이벤트 1건 처리 진입점 비용 (async 변경 후에는 큐 투입 비용)",
+      "iters": 100,
+      "warmup": 20,
+      "cpu_before": {
+        "cpu_percent": 0.0,
+        "mem_rss_mb": 261.171875,
+        "mem_vms_mb": 500.36328125,
+        "threads": 14
+      },
+      "cpu_after": {
+        "cpu_percent": 77.9,
+        "mem_rss_mb": 261.98046875,
+        "mem_vms_mb": 500.421875,
+        "threads": 15
+      }
+    },
+    "pipeline_1cam_no_yolo": {
+      "n": 100,
+      "mean_ms": 10.028815999685321,
+      "p50_ms": 9.871099995507393,
+      "p95_ms": 11.81880000513047,
+      "p99_ms": 14.015699998708442,
+      "min_ms": 8.53120000101626,
+      "max_ms": 14.165699998557102,
+      "fps": 99.7126679790892,
+      "status": "ok",
+      "kind": "mock",
+      "note": "합성 프레임 기준 PPE후처리+조도+HUD2회+합성 (추론 제외)",
+      "iters": 100,
+      "warmup": 20,
+      "cpu_before": {
+        "cpu_percent": 77.9,
+        "mem_rss_mb": 261.98046875,
+        "mem_vms_mb": 500.421875,
+        "threads": 15
+      },
+      "cpu_after": {
+        "cpu_percent": 0.0,
+        "mem_rss_mb": 262.8125,
+        "mem_vms_mb": 501.3046875,
+        "threads": 15
+      }
+    },
+    "yolo_ppe_predict": {
+      "n": 50,
+      "mean_ms": 94.88410000078147,
+      "p50_ms": 87.17670000623912,
+      "p95_ms": 143.69620000070427,
+      "p99_ms": 286.3895000045886,
+      "min_ms": 51.48880000342615,
+      "max_ms": 286.3895000045886,
+      "fps": 10.539173581156,
+      "status": "ok",
+      "kind": "real_model",
+      "note": "ppe_n.pt 실제 모델, CPU, imgsz=640, conf=0.3",
+      "iters": 50,
+      "warmup": 5,
+      "cpu_before": {
+        "cpu_percent": 0.0,
+        "mem_rss_mb": 262.8125,
+        "mem_vms_mb": 501.3046875,
+        "threads": 15
+      },
+      "cpu_after": {
+        "cpu_percent": 467.8,
+        "mem_rss_mb": 400.5390625,
+        "mem_vms_mb": 670.2578125,
+        "threads": 29
+      }
+    },
+    "yolo_fire_predict": {
+      "n": 50,
+      "mean_ms": 94.55139800033066,
+      "p50_ms": 86.53149999736343,
+      "p95_ms": 145.28820000123233,
+      "p99_ms": 169.8000000033062,
+      "min_ms": 77.64599999791244,
+      "max_ms": 169.8000000033062,
+      "fps": 10.576258216684462,
+      "status": "ok",
+      "kind": "real_model",
+      "note": "fire_n.pt 실제 모델, CPU, imgsz=640, conf=0.3",
+      "iters": 50,
+      "warmup": 5,
+      "cpu_before": {
+        "cpu_percent": 559.2,
+        "mem_rss_mb": 401.15234375,
+        "mem_vms_mb": 670.2578125,
+        "threads": 29
+      },
+      "cpu_after": {
+        "cpu_percent": 420.1,
+        "mem_rss_mb": 389.234375,
+        "mem_vms_mb": 662.05078125,
+        "threads": 29
+      }
+    }
+  }
+}

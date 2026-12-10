@@ -22,6 +22,7 @@ class FireModel:
             print(f"화재 모델 클래스 {list(self.model.names.values())} 중 FIRE_CLASSES와 맞는 이름이 없어 화재 감지를 건너뜁니다.")
             self.model = None
         self.min_conf = min(FIRE_CONF.values())
+        self._names = self.model.names if self.model is not None else {}
 
     @property
     def enabled(self):
@@ -34,12 +35,19 @@ class FireModel:
                                     classes=self.ids, verbose=False)[0]
         self.ms = (time.time() - t0) * 1000
         boxes, reasons = [], set()
-        for c, cf, xyxy in zip(result.boxes.cls, result.boxes.conf, result.boxes.xyxy):
-            name = self.model.names[int(c)].lower()
-            reason = FIRE_CLASSES[name]
-            if float(cf) >= FIRE_CONF[reason]:
-                boxes.append((name, float(cf), xyxy.tolist()))
-                reasons.add(reason)
+        # 텐서→파이썬 변환을 박스별이 아니라 한 번에
+        box_data = result.boxes
+        if box_data is not None and len(box_data) > 0:
+            cls_np = box_data.cls.detach().cpu().numpy()
+            conf_np = box_data.conf.detach().cpu().numpy()
+            xyxy_np = box_data.xyxy.detach().cpu().numpy()
+            for i in range(len(cls_np)):
+                name = self._names[int(cls_np[i])].lower()
+                reason = FIRE_CLASSES[name]
+                cf = float(conf_np[i])
+                if cf >= FIRE_CONF[reason]:
+                    boxes.append((name, cf, xyxy_np[i].tolist()))
+                    reasons.add(reason)
         self.boxes = boxes
         reasons = sorted(reasons)
         return bool(reasons), reasons

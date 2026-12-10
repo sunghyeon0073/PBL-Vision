@@ -57,6 +57,8 @@ class CameraWorker(threading.Thread):
         self.need_index = None    # 다시 열기 전에 이 번호가 열리는지 확인 (카메라가 모두 꽂혀 있는지)
         self.cap = open_camera(self.camera)
         self.connected = self.cap.isOpened()
+        self.views_rev = 0          # set_views 호출마다 증가 — 화면 합성 캐시 무효화용
+        self._ns_cache = {}         # no_signal 화면 캐시 (연결 끊김 동안 재생성 방지)
         self.views = self._no_signal()
 
     # ---------- 화면 ----------
@@ -66,7 +68,14 @@ class CameraWorker(threading.Thread):
         return self.detectors if self.active is None else [self.detectors[self.active]]
 
     def _no_signal(self, suffix=""):
-        return [hud.no_signal(self.camera, d.title + suffix) for d in self._running()]
+        # 연결 끊김/전환 대기 동안 매 반복 새 배열을 만들지 않도록 캐시.
+        # 감지기 목록이 바뀌면(_apply_ops) 캐시를 비운다.
+        key = (suffix, self.lent, self.active)
+        cached = self._ns_cache.get(key)
+        if cached is None:
+            cached = [hud.no_signal(self.camera, d.title + suffix) for d in self._running()]
+            self._ns_cache[key] = cached
+        return cached
 
     def get_views(self):
         with self.lock:
@@ -74,7 +83,10 @@ class CameraWorker(threading.Thread):
 
     def set_views(self, views):
         with self.lock:
+            if views is self.views:
+                return              # 같은 화면 객체(캐시된 no_signal 등)면 버전도 올리지 않음
             self.views = views
+            self.views_rev += 1
 
     @property
     def switching(self):
@@ -134,6 +146,7 @@ class CameraWorker(threading.Thread):
                 if self.active is None:
                     self.active = 0          # 지금 보던 감지기부터
                 self.detectors += new
+                self._ns_cache.clear()   # 감지기 구성이 바뀌었으므로 no_signal 캐시 폐기
                 print(f"[CAM {self.camera}] 카메라 1대 전환 모드: {self.detectors[self.active].title} 감지 중. "
                       "화면을 클릭하거나 c 키를 누르면 전환됩니다.")
             elif op == "give_back":
@@ -141,6 +154,7 @@ class CameraWorker(threading.Thread):
                 if guests:
                     self._reset_alarms(guests)
                     self.detectors = list(self.home)
+                    self._ns_cache.clear()
                     with self.lock:
                         self._want = None
                     self.active = None
