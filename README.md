@@ -213,6 +213,22 @@ python safety_alarm.py 1 0    # 번호 바꾸기: [사람 안전 카메라] [공
 
 ---
 
+## 추론 백엔드와 CPU 설정 (선택)
+
+프로그램은 CPU 전용으로 동작하며, 추론 백엔드는 `config.py`의 `INFERENCE_BACKEND`로 선택합니다.
+
+| 값 | 동작 |
+|---|---|
+| `"auto"` (기본) | NCNN(설치+모델 있음) → PyTorch `.pt` 순으로 자동 선택 |
+| `"pytorch"` | `ppe_n.pt`/`fire_n.pt` 사용 |
+| `"openvino"` | OpenVINO 변환본(`*_openvino_model/`) 사용 — Intel CPU 가속(선택) |
+| `"ncnn"` | `*_ncnn_model/` 사용 (라즈베리파이) |
+
+- **OpenVINO(선택)**: `pip install -r requirements-openvino.txt` 후 `python tools/export_openvino.py`로 모델을 변환하면 `INFERENCE_BACKEND = "openvino"`로 사용할 수 있습니다. 설치하지 않거나 변환본이 없으면 자동으로 `.pt`를 사용합니다(기존 동작 유지).
+- 변환본 폴더(`*_openvino_model/`)는 각자 생성하는 로컬 파일이며 저장소에 포함하지 않습니다.
+- **CPU 스레드**: `CPU_THREADS`/`INTEROP_THREADS`/`CV2_THREADS`(config.py) 또는 환경변수 `PBL_TORCH_THREADS` 등으로 조정할 수 있습니다. 미설정 시 라이브러리 기본값(물리 코어 수)을 사용합니다. 환경변수가 config.py보다 우선합니다.
+- 측정: `python -m benchmarks.compare_backends`, 회귀 테스트: `python -m pytest tests -q`
+
 ## 설정 바꾸기
 
 설정값은 모두 `config.py`에 있습니다. 기능별 구역(`# --- ... ---`)으로 나뉘어 있으니 자기 담당 구역만 고치세요.

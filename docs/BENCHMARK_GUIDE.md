@@ -62,6 +62,23 @@ python -m benchmarks.compare baseline optimized
 - `yolo_*`는 코드 변경이 없으므로 차이는 측정 편차 — 성능 개선으로 해석하지 말 것.
 - 절대값은 PC CPU 기준. 라즈베리파이는 코어/클럭이 다르므로 Pi에서는 `RASPBERRY_PI_VALIDATION.md` 절차로 재측정.
 
+## CPU 스레드 스윕 (CPU 환경 추가)
+
+```powershell
+python -m benchmarks.cpu_threads_sweep --tag cpu_threads
+```
+
+설정(torch 스레드 × cv2 스레드 × 단독/동시/직렬 모드)별로 **별도 프로세스**를 실행해
+스레드 경합 영향을 측정한다. 결과: `benchmarks/results/<tag>_*.json`.
+
+## 장시간 안정성
+
+```powershell
+python -m benchmarks.stress --minutes 10
+```
+
+HUD/조도/합성/이벤트 큐를 반복하며 RSS·CPU%·스레드 수·캐시 크기를 주기적으로 기록한다.
+
 ## 회귀 테스트
 
 ```powershell
