@@ -37,7 +37,7 @@ from config import BASE_DIR, ENV_CAMERA, PPE_CAMERA, RELAY_PINS, VIEW_HEIGHT
 from detectors import EnvDetector, PPEDetector
 from events import handle_event, open_log
 import events as events_mod
-from hardware import find_model, set_relay
+from hardware import apply_cpu_settings, find_model, set_relay
 
 
 def side_by_side(views):
@@ -50,6 +50,7 @@ def side_by_side(views):
 
 
 def main():
+    apply_cpu_settings()   # PBL_TORCH_THREADS 등 환경변수 — 미설정 시 기본값 유지
     single = PPE_CAMERA == ENV_CAMERA   # 카메라 1대 모드: 같은 프레임으로 두 가지를 모두 감지
     if single:
         print(f"[CAM {PPE_CAMERA}] 카메라 1대 모드: 사람 안전 + 공장 안전을 한 카메라로 감지합니다.")

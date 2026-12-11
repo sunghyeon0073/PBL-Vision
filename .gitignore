@@ -19,6 +19,8 @@ __pycache__/
 # 변환 모델 (각자 export). 화재 모델 변환본은 저장소에 포함
 *_ncnn_model/
 !fire_n_ncnn_model/
+# OpenVINO 변환본 — 팀 결정 전까지 로컬 생성물
+*_openvino_model/
 
 # OS
 .DS_Store
