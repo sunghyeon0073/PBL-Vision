@@ -5,6 +5,7 @@
 - 원본 백업: `orig_backup/` (변경 전 전체 소스 사본 — `diff -r orig_backup .`로 비교 가능)
 - 측정 환경: Windows 11 + WSL, Python 3.13.7, CPU 전용 torch 2.14.0, ultralytics 8.4.231, OpenCV 5.1.0
 - **주의: 아래 모든 성능 수치는 작업용 PC(CPU)에서의 측정값이다. 라즈베리파이 실측값이 아니며 Pi에서는 절대값이 다르고 경향만 참고해야 한다.**
+- 후속 작업: 주요 실행 환경이 PC/노트북 CPU로 확정되어 CPU 전용 추가 최적화는 `docs/CPU_OPTIMIZATION_REPORT.md`를 참조.
 
 ---
 
