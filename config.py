@@ -51,3 +51,11 @@ LOG_DIR = BASE_DIR / "violations" # 위반 사진/기록 저장 폴더
 SNAPSHOT_INTERVAL = 10            # 경고가 계속될 때 몇 초마다 사진을 추가로 저장할지
 LOG_HEADER = ["시간", "종류", "상태", "이유", "사진"]
 ALERT_TITLE = {"PPE": "안전 경고", "FIRE": "화재 경고", "LIGHT": "조도 경고"}
+
+# --- 추론 백엔드 / CPU 스레드 : hardware.py ---
+INFERENCE_BACKEND = "auto"   # "auto" | "pytorch" | "openvino" | "ncnn"
+                              # auto = NCNN(설치+모델 있음) > PyTorch .pt (OpenVINO는 검증 전까지 자동 선택 안 함)
+                              # openvino = *_openvino_model 사용, 없으면 .pt로 자동 Fallback
+CPU_THREADS = None           # torch intra-op 스레드 수. None=자동(라이브러리 기본값=물리코어), 정수=고정값
+INTEROP_THREADS = None       # torch inter-op 스레드 수. None=기본값
+CV2_THREADS = None           # OpenCV 스레드 수. None=기본값(ultralytics 적용값)

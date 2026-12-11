@@ -1,11 +1,12 @@
 """1번 카메라: 사람 안전 — 안전모·안전조끼 착용 여부"""
 import time
 
-from ultralytics import YOLO
+import numpy as np
 
 import hud
 from alarm import Alarm
 from config import CONF_TABLE, IMGSZ, PPE_OFF_FRAMES, PPE_ON_FRAMES
+from hardware import load_yolo
 
 
 def center_in(box, area):
@@ -61,7 +62,7 @@ class PPEDetector:
     title = "PPE MONITOR"
 
     def __init__(self, model_path, camera):
-        self.model = YOLO(str(model_path))
+        self.model = load_yolo(model_path)   # 변환본 로딩 실패 시 .pt로 자동 Fallback
         self.ids = [i for i, n in self.model.names.items() if n in CONF_TABLE]
         if not self.ids:
             raise ValueError(f"PPE 모델 클래스 {list(self.model.names.values())} 중 CONF_TABLE과 맞는 이름이 없습니다.")
@@ -70,6 +71,11 @@ class PPEDetector:
         self.camera = camera
         self.alarm = Alarm("PPE", PPE_ON_FRAMES, PPE_OFF_FRAMES)
         self.alarms = [self.alarm]
+        # 첫 추론(모델 워밍업·OpenVINO 컴파일)을 생성 스레드에서 미리 수행한다.
+        # 워커 스레드에서 처음 predict하면 컴파일이 카메라 루프 안에서 일어나고,
+        # 두 감지기가 동시에 컴파일하면 지연/교착 위험이 있다.
+        self.model.predict(np.zeros((IMGSZ, IMGSZ, 3), np.uint8), imgsz=IMGSZ,
+                           conf=self.min_conf, classes=self.ids, verbose=False)
 
     def __call__(self, frame, fps):
         """프레임 하나를 감지하고 (화면, [(경보, 이벤트)]) 를 반환"""
@@ -84,12 +90,12 @@ class PPEDetector:
         if box_data is not None and len(box_data) > 0:
             cls_np = box_data.cls.detach().cpu().numpy()
             conf_np = box_data.conf.detach().cpu().numpy()
-            xyxy_np = box_data.xyxy.detach().cpu().numpy()
+            xyxy_list = box_data.xyxy.detach().cpu().numpy().tolist()   # 전체를 한 번에 변환
             for i in range(len(cls_np)):
                 n = self._names[int(cls_np[i])]
                 cf = float(conf_np[i])
                 if cf >= CONF_TABLE[n]:
-                    xyxy = xyxy_np[i].tolist()
+                    xyxy = xyxy_list[i]
                     dets.append((n, xyxy))
                     boxes.append((n, cf, xyxy))
 
